@@ -1,18 +1,29 @@
 # Psicored
 
-Sitio estático (HTML, CSS y JS, sin build). **Versión de prueba.**
+Landing para pacientes, formulario y panel interno de Dai. Corre en Cloudflare (Workers + base de datos D1), sin build.
 
-- `index.html`: landing y formulario para pacientes
-- `interno/`: maqueta del panel de consultas, con datos de ejemplo y sin seguridad
-- `assets/app.js`: textos, precios (`PRECIO`, `PRECIO_INT`) y número de WhatsApp (`WA_NUMERO`)
+- `public/index.html`: inicio, formulario y carrusel del equipo
+- `public/interno/`: panel de Dai (consultas por día, mensajes de WhatsApp, turnos y equipo), con login
+- `public/assets/app.js`: textos, precios (`PRECIO`, `PRECIO_INT`), WhatsApp (`WA_NUMERO`), datos de pago (`PAGO_AR`, `PAGO_EXT`) y datos de la admisión (`DAI_MIN`, `DAI_LINK`, `DAI_DIR`)
+- `src/worker.js`: servidor: guarda el formulario, login, datos del panel, fotos del equipo y links de calendario (`/turno/…`)
+- `migrations/`: estructura de la base de datos
 
-Para verlo en local: `python3 -m http.server` y abrir http://localhost:8000
+Publicado en https://psicored.psicored.workers.dev (panel: `/interno/`).
 
-## Antes de lanzar
+## Comandos
 
-- Guardar las consultas en una base real y avisar por email (hoy quedan solo en el navegador de quien las carga)
-- Ingreso real para el panel
-- Cargar `WA_NUMERO`
+```sh
+npx wrangler dev                                   # probar en local: http://localhost:8787 (usa .dev.vars)
+npx wrangler d1 migrations apply psicored --remote # aplicar cambios de la base
+npx wrangler deploy                                # publicar
+npx wrangler secret put ADMIN_PASSWORD             # cambiar la contraseña del panel
+```
+
+Para probar en local hace falta un archivo `.dev.vars` (no se sube) con `ADMIN_PASSWORD=…` y `SESSION_SECRET=…`.
+
+## Pendiente
+
+- Dominio propio, mail de aviso a Dai y mail de confirmación al paciente (fase 2)
+- Cargar `WA_NUMERO`, datos de pago y datos de la admisión de Dai
 - Política de privacidad y términos
-- Fotos del equipo
 - Sacar el aviso de versión de prueba y el `noindex`

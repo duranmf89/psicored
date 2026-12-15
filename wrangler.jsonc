@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "psicored",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/turno/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "psicored", "database_id": "14e78b64-739a-4557-8d90-5750932c26a0", "migrations_dir": "migrations" }
+  ],
+  "vars": {
+    "ADMIN_EMAIL": ""
+  },
+  "observability": { "enabled": true }
+}
