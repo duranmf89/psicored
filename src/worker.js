@@ -8,7 +8,9 @@
    - GET /turno/<token>            página "Agregar a mi calendario"
    - GET /turno/<token>.ics        archivo de calendario
    Todo lo demás lo sirve Cloudflare directo desde /public.
-   Secretos (npx wrangler secret put …): ADMIN_PASSWORD, SESSION_SECRET
+   Secretos (npx wrangler secret put …): ADMIN_PASSWORD (contraseña inicial, hasta que Dai
+   ponga la suya desde el panel), SESSION_SECRET, TURNSTILE_SECRET
+   Mails (apagados hasta tener dominio): binding EMAIL + vars MAIL_FROM, MAIL_DAI, MAIL_PACIENTES
    ========================================================= */
 
 const TZ = 'America/Argentina/Cordoba';   // Argentina: UTC-3 todo el año
@@ -22,7 +24,7 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
-      if (p === '/api/consultas' && req.method === 'POST') return await crearConsulta(req, env);
+      if (p === '/api/consultas' && req.method === 'POST') return await crearConsulta(req, env, ctx);
       if (p === '/api/equipo' && req.method === 'GET') return await equipoPublico(env);
       if (p.startsWith('/api/foto/') && req.method === 'GET') return await foto(env, p.slice('/api/foto/'.length));
       if (p === '/api/login' && req.method === 'POST') return await login(req, env);
@@ -83,9 +85,22 @@ async function limitado(env, k, max, ventanaSeg) {
 }
 
 /* ---------- formulario público ---------- */
-async function crearConsulta(req, env) {
+/* Cloudflare Turnstile: verificación invisible. Sin TURNSTILE_SECRET no se exige. */
+async function esHumano(req, env, tok) {
+  if (!env.TURNSTILE_SECRET) return true;
+  if (!tok) return false;
+  const f = new FormData();
+  f.append('secret', env.TURNSTILE_SECRET); f.append('response', tok);
+  const ip = req.headers.get('cf-connecting-ip'); if (ip) f.append('remoteip', ip);
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: f });
+    return !!(await r.json()).success;
+  } catch (e) { console.error('turnstile', e); return false; }
+}
+async function crearConsulta(req, env, ctx) {
   const b = await leerJson(req);
   if (b.web) return json({ ok: true });   // campo trampa: lo completan solo los robots
+  if (!(await esHumano(req, env, txt(b.ts, 4000)))) throw new HttpError(400, 'robot');
   const c = {
     name: txt(b.name, 80), wa: txt(b.wa, 30), email: txt(b.email, 120).toLowerCase(),
     pais: txt(b.pais, 60) || 'Argentina', os: txt(b.os, 80), src: txt(b.src, 10),
@@ -99,8 +114,51 @@ async function crearConsulta(req, env) {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(crypto.randomUUID(), Date.now(), c.name, c.wa, c.email, c.pais, c.os, c.src, c.para,
       JSON.stringify(c.temas), c.antes, c.modalidad, JSON.stringify(c.horas)).run();
-  // Fase 2 (con el dominio): mail de aviso a Dai y mail de confirmación al paciente.
+  ctx.waitUntil(avisos(env, new URL(req.url).origin, c));
   return json({ ok: true });
+}
+
+/* ---------- mails ----------
+   Cloudflare Email Service (env.EMAIL.send). Se activan cuando el dominio esté en Cloudflare:
+   - MAIL_FROM: remitente, ej. "Psicored <hola@psicored.com.ar>"
+   - MAIL_DAI: Gmail de Dai (con el plan gratis tiene que ser una dirección verificada)
+   - MAIL_PACIENTES = "1": confirmación al paciente (requiere el plan pago de Workers)
+   Sin configurar, no se manda nada. Un mail que falla no frena el formulario. */
+const RESPUESTA = '24 horas hábiles';
+const ORIGEN_TXT = { ig: 'Instagram', ads: 'un anuncio', google: 'Google', wa: 'WhatsApp' };
+function mailHtml(titulo, parrafos, boton) {
+  return `<!DOCTYPE html><html lang="es"><body style="margin:0;background:#F6F4F0;font-family:Helvetica,Arial,sans-serif;color:#1E2B36">
+<div style="max-width:520px;margin:0 auto;padding:28px 20px">
+<p style="font-size:22px;font-weight:800;margin:0 0 18px;color:#2F4A62">psico<span style="color:#A9C6DE">|</span><span style="color:#D9542F">red</span></p>
+<div style="background:#fff;border-radius:20px;padding:24px;border:1px solid #E2E0DA">
+<h1 style="font-size:22px;line-height:1.2;margin:0 0 14px;color:#2F4A62">${esc(titulo)}</h1>
+${parrafos.map((x) => `<p style="font-size:16px;line-height:1.5;margin:0 0 12px">${esc(x)}</p>`).join('')}
+${boton ? `<p style="margin:20px 0 0"><a href="${esc(boton.url)}" style="display:inline-block;background:#D9542F;color:#fff;text-decoration:none;font-weight:700;padding:13px 22px;border-radius:99px">${esc(boton.txt)}</a></p>` : ''}
+</div></div></body></html>`;
+}
+async function mandar(env, m) {
+  try { await env.EMAIL.send({ from: env.MAIL_FROM, ...m }); }
+  catch (e) { console.error('mail', e.code || '', e.message); }
+}
+async function avisos(env, sitio, c) {
+  if (!env.EMAIL || !env.MAIL_FROM) return;
+  const nombre = c.name.split(/\s+/), corto = nombre[0] + (nombre[1] ? ' ' + nombre[1][0] + '.' : '');
+  const hora = new Intl.DateTimeFormat('es-AR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(Date.now());
+  const envios = [];
+  if (env.MAIL_DAI) {   // sin temas ni datos de salud: el detalle se ve en el panel
+    const p = [`Llegó una consulta nueva desde la web a las ${hora} h: ${corto}${c.src ? ', que llegó por ' + ORIGEN_TXT[c.src] : ''}.`, 'Entrá al panel para ver las respuestas y escribirle.'];
+    envios.push(mandar(env, { to: env.MAIL_DAI, subject: `Nueva consulta: ${corto}`, text: p.join('\n\n') + `\n\n${sitio}/interno/`,
+      html: mailHtml('Tenés una consulta nueva', p, { url: sitio + '/interno/', txt: 'Abrir el panel' }) }));
+  }
+  if (env.MAIL_PACIENTES === '1' && c.email) {
+    const p = [`Hola ${nombre[0]}, gracias por escribirnos. Recibimos tu consulta.`,
+      `Dai te va a escribir por WhatsApp dentro de las próximas ${RESPUESTA} para coordinar tu admisión, que es gratis.`,
+      'Si estás atravesando una urgencia, llamá al 107 o acercate a la guardia más cercana.',
+      'Tus datos se tratan de forma confidencial. Si tenés alguna duda, respondé este mail.'];
+    envios.push(mandar(env, { to: c.email, replyTo: env.MAIL_FROM, subject: 'Recibimos tu consulta · Psicored', text: p.join('\n\n') + '\n\nDai · Psicored',
+      html: mailHtml('Recibimos tu consulta', [...p, 'Dai · Psicored'], { url: sitio + '/privacidad/', txt: 'Cómo cuidamos tus datos' }) }));
+  }
+  await Promise.all(envios);
 }
 
 /* ---------- ingreso de Dai ---------- */
@@ -117,24 +175,58 @@ async function iguales(a, b) {
   let d = 0; for (let i = 0; i < x.length; i++) d |= x.charCodeAt(i) ^ y.charCodeAt(i);
   return d === 0;
 }
+const cfg = async (env, k) => (await env.DB.prepare('SELECT v FROM config WHERE k = ?').bind(k).first())?.v;
+const setCfg = (env, k, v) => env.DB.prepare('INSERT INTO config (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').bind(k, v);
+
+/* contraseña guardada con PBKDF2 (sal al azar, 100.000 vueltas): "pbkdf2$vueltas$sal$hash" */
+const PBKDF2_VUELTAS = 100000;
+async function hashPass(pass, sal = crypto.getRandomValues(new Uint8Array(16)), vueltas = PBKDF2_VUELTAS) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: vueltas }, k, 256);
+  return `pbkdf2$${vueltas}$${b64url(sal)}$${b64url(bits)}`;
+}
+const desdeB64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+async function passCorrecta(env, pass) {
+  const guardada = await cfg(env, 'pass');
+  if (guardada) {
+    const [, vueltas, sal] = guardada.split('$');
+    return iguales(await hashPass(pass, desdeB64url(sal), Number(vueltas)), guardada);
+  }
+  if (!env.ADMIN_PASSWORD) throw new HttpError(503, 'sin configurar');
+  return iguales(pass, env.ADMIN_PASSWORD);
+}
+/* la sesión lleva la "versión": al cambiar la contraseña sube y se cierran las demás sesiones */
+async function cookieSesion(env) {
+  const datos = `${Date.now() + SESION_DIAS * 86400000}-${(await cfg(env, 'sv')) || '0'}`;
+  return cookie(datos + '.' + (await firmar(env, datos)), SESION_DIAS * 86400);
+}
 async function login(req, env) {
   if (!mismoOrigen(req)) throw new HttpError(403, 'origen');
-  if (!env.ADMIN_PASSWORD) throw new HttpError(503, 'sin configurar');
   const b = await leerJson(req);
   if (await limitado(env, await claveIp(req, env, 'login'), 6, 900)) throw new HttpError(429, 'muchas');
   const okMail = !env.ADMIN_EMAIL || txt(b.email, 120).toLowerCase() === env.ADMIN_EMAIL.toLowerCase();
-  const okPass = await iguales(txt(b.password, 200), env.ADMIN_PASSWORD);
+  const okPass = await passCorrecta(env, txt(b.password, 200));
   if (!okMail || !okPass) throw new HttpError(401, 'datos');
-  const vence = Date.now() + SESION_DIAS * 86400000;
-  const datos = String(vence);
-  return json({ ok: true }, 200, { 'set-cookie': cookie(datos + '.' + (await firmar(env, datos)), SESION_DIAS * 86400) });
+  return json({ ok: true }, 200, { 'set-cookie': await cookieSesion(env) });
+}
+async function cambiarPass(req, env) {
+  const b = await leerJson(req);
+  if (await limitado(env, await claveIp(req, env, 'login'), 6, 900)) throw new HttpError(429, 'muchas');
+  if (!(await passCorrecta(env, txt(b.actual, 200)))) throw new HttpError(401, 'actual');
+  const nueva = String(b.nueva || '');
+  if (nueva.length < 10 || nueva.length > 200) throw new HttpError(400, 'corta');
+  const sv = String(Number((await cfg(env, 'sv')) || '0') + 1);
+  await env.DB.batch([setCfg(env, 'pass', await hashPass(nueva)), setCfg(env, 'sv', sv)]);
+  return json({ ok: true }, 200, { 'set-cookie': await cookieSesion(env) });
 }
 async function sesionValida(req, env) {
   const m = (req.headers.get('cookie') || '').match(/(?:^|;\s*)ps_s=([^;]+)/);
   if (!m) return false;
   const [datos, firma] = m[1].split('.');
-  if (!datos || !firma || Number(datos) < Date.now()) return false;
-  return iguales(firma, await firmar(env, datos));
+  if (!datos || !firma) return false;
+  const [vence, sv] = datos.split('-');
+  if (!(Number(vence) > Date.now()) || !(await iguales(firma, await firmar(env, datos)))) return false;
+  return sv === ((await cfg(env, 'sv')) || '0');
 }
 
 /* ---------- panel ---------- */
@@ -143,6 +235,8 @@ const filaConsulta = (r) => ({ ...r, temas: JSON.parse(r.temas || '[]'), horas: 
 async function admin(req, env, ruta) {
   const m = req.method;
   const [recurso, id] = ruta.split('/');
+
+  if (recurso === 'password' && m === 'POST') return cambiarPass(req, env);
 
   if (recurso === 'datos' && m === 'GET') {
     const [c, p, t] = await env.DB.batch([

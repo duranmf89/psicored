@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /interno/
+Disallow: /api/
+Disallow: /turno/
+Sitemap: https://psicored.psicored.workers.dev/sitemap.xml

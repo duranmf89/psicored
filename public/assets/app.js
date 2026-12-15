@@ -8,6 +8,8 @@ const DAI_MIN=15;                                   // duración de la admisión
 const DAI_LINK='';                                  // link fijo de videollamada de Dai, si tiene
 const DAI_DIR='';                                   // dirección donde Dai hace admisiones presenciales
 const TZ='America/Argentina/Cordoba';
+const TS_KEY=/^(localhost|127\.)/.test(location.hostname)?'1x00000000000000000000AA':'0x4AAAAAAGxiljEmQWqLxX7y';   // Turnstile (anti-robots); en local, la clave de prueba
+const ADMIN_USER='';                                // usuario del panel (para el gestor de contraseñas); con el dominio: hola@…
 const BASE=document.body.dataset.base||'';
 const VIEW=document.body.dataset.view||'landing';   // 'landing' (index.html) o 'panel' (interno/index.html)
 function abrirWa(msg){
@@ -181,7 +183,7 @@ function landing(){
   <footer class="wrap"><div class="foot">
     <div>${logo(22)}<p class="mt10">Red de psicólogas en Córdoba. Terapia presencial y online.</p><p class="mt10 row" style="gap:8px">${ic('ig',18)} @psicolred</p></div>
     <div class="urg"><b>¿Estás atravesando una urgencia?</b><br>Este formulario no es para urgencias. Llamá al 107 o acercate a la guardia más cercana.</div>
-    <div><b style="color:var(--ink)">¿Sos psicóloga?</b><p class="mt6">Muy pronto vas a poder sumarte a la red desde acá.</p><p class="tiny mt10">Política de privacidad · Términos</p></div>
+    <div><b style="color:var(--ink)">¿Sos psicóloga?</b><p class="mt6">Muy pronto vas a poder sumarte a la red desde acá.</p><p class="tiny mt10"><a href="/privacidad/" style="color:inherit">Privacidad y términos</a></p></div>
   </div></footer>
   <div class="stickycta"><button class="btn terra" data-act="start">Quiero empezar</button></div>
   <button class="fab" data-act="waFab" aria-label="Escribir por WhatsApp">${ic('wa',28)}</button>`;
@@ -197,6 +199,14 @@ function carrusel(){
       ${p.bio&&p.bio.length>130?`<button class="more" data-act="bioMore" data-id="${p.id}">Leer más</button>`:''}</article>`).join('')}</div>
     <button class="carr-btn next" data-act="carr" data-v="1" aria-label="Ver más">${ic('arrow',22)}</button></div>`;
 }
+/* verificación invisible de Cloudflare: devuelve un token, o '' si no cargó */
+function tokenRobot(){ return new Promise(res=>{
+  if(!window.turnstile) return res('');
+  let box=document.getElementById('ts-box');
+  if(box){ try{ turnstile.remove(box.dataset.w); }catch(e){} } else { box=document.createElement('div'); box.id='ts-box'; document.body.appendChild(box); }
+  const t=setTimeout(()=>res(''),15000), fin=v=>{ clearTimeout(t); res(v); };
+  try{ box.dataset.w=turnstile.render(box,{sitekey:TS_KEY,callback:fin,'error-callback':()=>fin(''),'expired-callback':()=>fin('')}); }catch(e){ fin(''); }
+}); }
 async function cargarEquipo(){ try{ const r=await fetch('/api/equipo'); EQ=r.ok?(await r.json()).equipo:[]; }catch(e){ EQ=[]; } if(!F&&!sheet) render(); }
 
 /* =========================================================
@@ -236,7 +246,7 @@ function funnel(){
     ${!ext?`<div class="field"><label for="f-o">Obra social (opcional)</label><input id="f-o" class="input" data-f="os" value="${esc(a.os||'')}" placeholder="Si tenés, contanos cuál"></div>`:''}
     <div class="field"><label for="f-e">Email (opcional)</label><input id="f-e" class="input" type="email" data-f="email" value="${esc(a.email||'')}" autocomplete="email"><span class="tiny muted">Te mandamos la confirmación de tu consulta.</span></div>
     <input class="hp" data-f="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <label class="check mt10"><input type="checkbox" data-f="ok" ${a.ok?'checked':''}><span>Acepto que Psicored use mis datos, de forma confidencial, para coordinar mi admisión.</span></label>
+    <label class="check mt10"><input type="checkbox" data-f="ok" ${a.ok?'checked':''}><span>Acepto que Psicored use mis datos, de forma confidencial, para coordinar mi admisión y derivarme con una psicóloga. <a href="/privacidad/" target="_blank" rel="noopener" style="color:var(--pizarra);font-weight:600">Cómo cuidamos tus datos</a></span></label>
     <p class="tiny muted mt14 row" style="gap:6px">${ic('lock',14)} Solo Dai ve tus respuestas.</p></div>`;
   }
   const btn=q.type==='form'?'Enviar':q.type==='dai'?'Seguir':'Siguiente';
@@ -326,7 +336,7 @@ function panel(){
     :nuevas?`Tenés ${nuevas} ${nuevas===1?'consulta nueva':'consultas nuevas'} para responder.`:cs.length?'Respondiste todas las consultas.':'Todavía no llegó ninguna consulta.';
   return `<div class="panel-wrap">
     <div class="ptop"><div>${logo(24)}<h1 class="mt14">${S.tab==='equipo'?'Equipo':'Consultas'}</h1><p class="muted mt6" style="font-size:18px">${sub}</p></div>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost sm" style="background:#fff" data-act="reload">Actualizar</button><button class="btn ghost sm" style="background:#fff" data-act="logout">Salir</button></div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost sm" style="background:#fff" data-act="reload">Actualizar</button><button class="btn ghost sm" style="background:#fff" data-act="passForm">${ic('lock',16)} Contraseña</button><button class="btn ghost sm" style="background:#fff" data-act="logout">Salir</button></div></div>
     <div class="seg ptab mt18"><button class="${S.tab==='consultas'?'on':''}" data-act="tab" data-v="consultas">Consultas</button><button class="${S.tab==='equipo'?'on':''}" data-act="tab" data-v="equipo">Equipo (${S.psicologas.length})</button></div>
     ${S.tab==='equipo'?equipo():consultasView()}
   </div>`;
@@ -407,6 +417,11 @@ const SHEETS={
       ${campo('Dirección del consultorio (si atiende presencial)','direccion',SH.direccion)}${campo('Link de videollamada fijo (si tiene)','link',SH.link,'inputmode="url"')}
       <div class="row" style="gap:10px"><div style="width:130px">${campo('Minutos por sesión','dur',SH.dur,'type="number" min="10" max="240"')}</div><div style="flex:1">${campo('Email (opcional)','email',SH.email,'type="email"')}</div></div></div>
       <button class="btn block mt10" data-act="psiSave">Guardar</button>`); },
+  pass(){ const pf=(l,k,ac)=>`<div class="field"><label>${l}</label><input class="input" type="password" data-sh="${k}" value="${esc(SH[k])}" autocomplete="${ac}"></div>`;
+    return hoja('Cambiar contraseña',`<p class="small muted mt6">Elegí una que uses solo acá, de 10 caracteres o más. Al cambiarla se cierran las sesiones abiertas en otros dispositivos.</p>
+      <form data-form="pass" class="mt14"><input type="text" autocomplete="username" value="${esc(ADMIN_USER)}" hidden>
+      ${pf('Contraseña actual','actual','current-password')}${pf('Contraseña nueva','nueva','new-password')}${pf('Repetí la nueva','rep','new-password')}
+      <button class="btn block mt10" type="submit">Guardar contraseña</button></form>`); },
   confirm(){ return hoja(SH.title,`<p class="mt10">${SH.text}</p><div class="row mt24" style="gap:10px"><button class="btn terra" data-act="confirmOk">${SH.ok}</button><button class="btn ghost" style="background:#fff" data-act="closeSheet">Volver</button></div>`); }
 };
 function abrir(datos){ SH=datos; sheet=()=>SHEETS[SH.kind](); render(); }
@@ -443,10 +458,11 @@ const A={
     if(q.type==='form'){ const a=F.ans; if(!formOk(a)) return;
       F.sending=true; render();
       try{
-        await api('/consultas',{method:'POST',body:{name:a.name,wa:a.wa,email:a.email||'',pais:a.pais==='Otro país'?(a.paisN||'Otro país'):'Argentina',os:a.os||'',src:S.src,
+        const ts=await tokenRobot();
+        await api('/consultas',{method:'POST',body:{ts,name:a.name,wa:a.wa,email:a.email||'',pais:a.pais==='Otro país'?(a.paisN||'Otro país'):'Argentina',os:a.os||'',src:S.src,
           para:a.para,temas:a.temas||[],antes:a.antes,mod:a.mod,horas:a.horas||[],web:a.web||''}});
         F.done=true; F.doneName=a.name.trim();
-      }catch(e){ toast(e.status===429?'Ya recibimos varias consultas desde tu conexión. Escribinos por WhatsApp.':'No se pudo enviar. Revisá tu conexión y probá de nuevo.'); }
+      }catch(e){ toast(e.message==='robot'?'No pudimos verificar el envío. Recargá la página y probá de nuevo, o escribinos por WhatsApp.':e.status===429?'Ya recibimos varias consultas desde tu conexión. Escribinos por WhatsApp.':'No se pudo enviar. Revisá tu conexión y probá de nuevo.'); }
       F.sending=false; render(); return; }
     F.step++; render(); },
   waDone(){ abrirWa(`Hola Dai, soy ${F.doneName}. Acabo de completar el formulario de la web y quiero coordinar mi admisión.`); },
@@ -505,10 +521,21 @@ const A={
   startFromBio(){ sheet=null; A.start(); },
   psiDel(el){ const p=byId(S.psicologas,el.dataset.id); preguntar('¿Quitar del equipo?',`<b>${esc(p.name)}</b> deja de aparecer para derivar. Los turnos que ya tiene siguen funcionando.`,'Quitar',async()=>{
     await api('/admin/psicologas/'+p.id,{method:'DELETE'}); S.psicologas=S.psicologas.filter(x=>x!==p); toast('Quitada del equipo'); }); },
+  passForm(){ abrir({kind:'pass',actual:'',nueva:'',rep:''}); },
   async confirmOk(){ const fn=SH.fn; sheet=null; SH=null; try{ await fn(); }catch(e){ toast('No se pudo completar'); } render(); }
 };
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const fn=A[el.dataset.act];if(fn){e.preventDefault();fn(el,e);}});
-document.addEventListener('submit',async e=>{ if(e.target.dataset.form!=='dlogin') return; e.preventDefault();
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const fn=A[el.dataset.act];if(!fn)return;
+  if(el.dataset.act==='scrim'){ if(e.target===el) fn(el,e); return; }   // el fondo de la hoja no cancela clics de adentro (ej. enviar un formulario)
+  e.preventDefault();fn(el,e);});
+document.addEventListener('submit',async e=>{
+  if(e.target.dataset.form==='pass'){ e.preventDefault();
+    if(SH.nueva.length<10){ toast('La nueva tiene que tener 10 caracteres o más'); return; }
+    if(SH.nueva!==SH.rep){ toast('Las dos contraseñas nuevas no coinciden'); return; }
+    const b=e.target.querySelector('button[type=submit]'); b.disabled=true;
+    try{ await api('/admin/password',{method:'POST',body:{actual:SH.actual,nueva:SH.nueva}}); sheet=null; SH=null; render(); toast('Contraseña cambiada'); }
+    catch(err){ b.disabled=false; toast(err.status===401?'La contraseña actual no es correcta':err.status===429?'Demasiados intentos. Esperá 15 minutos.':'No se pudo cambiar. Probá de nuevo.'); }
+    return; }
+  if(e.target.dataset.form!=='dlogin') return; e.preventDefault();
   const fd=new FormData(e.target), b=e.target.querySelector('button'); b.disabled=true;
   try{ await api('/login',{method:'POST',body:{email:fd.get('email'),password:fd.get('password')}}); S.loading=true; render(false); await cargar(); }
   catch(err){ b.disabled=false; toast(err.status===429?'Demasiados intentos. Esperá 15 minutos.':err.status===401?'Email o contraseña incorrectos':'No se pudo entrar. Probá de nuevo.'); } });
