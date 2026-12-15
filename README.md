@@ -4,7 +4,7 @@ Landing para pacientes, formulario y panel interno de Dai. Corre en Cloudflare (
 
 - `public/index.html`: inicio, formulario y carrusel del equipo
 - `public/interno/`: panel de Dai (consultas por día, mensajes de WhatsApp, turnos y equipo), con login
-- `public/assets/app.js`: textos, precios (`PRECIO`, `PRECIO_INT`), WhatsApp (`WA_NUMERO`), datos de pago (`PAGO_AR`, `PAGO_EXT`) y datos de la admisión (`DAI_MIN`, `DAI_LINK`, `DAI_DIR`)
+- `public/assets/app.js`: textos, precio de la sesión (`PRECIO`, `PRECIO_INT`; la admisión es gratis), WhatsApp (`WA_NUMERO`) y datos de la admisión (`DAI_MIN`, `DAI_LINK`, `DAI_DIR`)
 - `src/worker.js`: servidor: guarda el formulario, login, datos del panel, fotos del equipo y links de calendario (`/turno/…`)
 - `migrations/`: estructura de la base de datos
 

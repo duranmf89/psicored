@@ -4,8 +4,6 @@
    ========================================================= */
 /* ---------- configuración ---------- */
 const WA_NUMERO='';   // WhatsApp de Psicored, solo dígitos con código de país (ej. 549351XXXXXXX). Vacío = los botones avisan que falta.
-const PAGO_AR='Alias: (completar)\nA nombre de: (completar)';      // datos de pago que van en el mensaje "Datos de pago"
-const PAGO_EXT='(completar: PayPal, Wise, etc.)';
 const DAI_MIN=15;                                   // duración de la admisión, en minutos
 const DAI_LINK='';                                  // link fijo de videollamada de Dai, si tiene
 const DAI_DIR='';                                   // dirección donde Dai hace admisiones presenciales
@@ -33,7 +31,7 @@ const I={
 const ic=(n,s=22,w=1.9)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 const logo=(s=24)=>`<span class="wordmark" style="font-size:${s}px">psico<span class="bar">|</span><span class="red">red</span></span>`;
 function formOk(a){ return (a.name||'').trim().length>1 && (a.wa||'').replace(/\D/g,'').length>=(a.pais==='Otro país'?8:10) && a.ok; }
-const PRECIO='$40.000', PRECIO_INT='USD 20';  // admisión con Dai: en Argentina y desde otro país
+const PRECIO='$40.000', PRECIO_INT='USD 20';  // valor de cada sesión con la psicóloga: en Argentina y desde otro país (la admisión con Dai es gratis)
 const DAI_IMG=BASE+'assets/dai.jpg';
 const DAI_FACE=BASE+'assets/dai-cara.jpg';
 const ORIG={ig:'Instagram (bio)',ads:'Anuncio en Instagram',google:'Google',wa:'WhatsApp'};
@@ -79,10 +77,10 @@ function render(keep=true){
    LANDING
    ========================================================= */
 const TAR={
-  ar:{tab:'Vivo en Argentina',short:'En Argentina',icon:'pin',bg:C.azul2,dot:C.azul,ink:C.pizarra,price:PRECIO,per:'Admisión conmigo, una sola vez',
-      inc:['Una primera charla conmigo, online o presencial en Córdoba','Pienso con quién del equipo te conviene seguir','Te presento a tu psicóloga y coordinan tus sesiones','Pagás por transferencia o Mercado Pago'],cta:'Quiero mi admisión',pais:'Argentina'},
-  ext:{tab:'Vivo en otro país',short:'En otro país',icon:'video',bg:C.mostaza2,dot:C.mostaza,ink:'#6B5014',price:PRECIO_INT,per:'Admisión online, una sola vez',
-      inc:['Una primera charla conmigo por videollamada','Desde cualquier país, en tu horario','Te derivo con una psicóloga del equipo que atiende online','Te pasamos cómo pagar desde el exterior'],cta:'Quiero mi admisión',pais:'Otro país'},
+  ar:{tab:'Vivo en Argentina',short:'En Argentina',icon:'pin',bg:C.azul2,dot:C.azul,ink:C.pizarra,price:PRECIO,per:'Por sesión con tu psicóloga',
+      inc:['Admisión gratis conmigo, online o presencial en Córdoba','Pienso con quién del equipo te conviene seguir','Te presento a tu psicóloga y coordinan tus sesiones','Sesiones online o presenciales en Córdoba'],cta:'Quiero mi admisión',pais:'Argentina'},
+  ext:{tab:'Vivo en otro país',short:'En otro país',icon:'video',bg:C.mostaza2,dot:C.mostaza,ink:'#6B5014',price:PRECIO_INT,per:'Por sesión online',
+      inc:['Admisión gratis conmigo, por videollamada','Desde cualquier país, en tu horario','Te derivo con una psicóloga del equipo que atiende online','Te pasamos cómo pagar desde el exterior'],cta:'Quiero mi admisión',pais:'Otro país'},
   os:{tab:'Tengo obra social',short:'Obra social',icon:'heart',bg:C.salvia2,dot:'#B9C9AE',ink:'#45603A',price:'Consultanos',per:'Según tu obra social',
       inc:['Algunas psicólogas de la red trabajan con obras sociales','Contanos cuál tenés en el formulario','En la admisión te contamos tus opciones','Si no hay cobertura, buscamos la mejor alternativa para vos'],cta:'Contar mi obra social',pais:'Argentina'}
 };
@@ -163,19 +161,19 @@ function landing(){
       ${EQ&&EQ.length?carrusel():`<div class="team">${Array.from({length:18},(_,i)=>`<i style="background:${team[i%5]}">${'MLCSAPVGRNJFEBTDKI'[i]}</i>`).join('')}<i style="background:${C.pizarra};color:#fff;font-size:15px">+30</i></div>`}</section>
 
     <section class="block" id="tarifas"><p class="kicker">Tarifas</p><h2>Terapia alcanzable, estés donde estés.</h2>
-      <p class="muted mt10" style="max-width:640px">Queremos que empezar terapia sea posible para cualquier persona. Elegí tu caso y mirá cuánto sale empezar.</p>
+      <p class="muted mt10" style="max-width:640px">Queremos que empezar terapia sea posible para cualquier persona. Elegí tu caso y mirá cuánto sale cada sesión.</p>
       ${tarifas()}
-      <p class="small muted mt14">El valor de las sesiones lo acordás con tu psicóloga antes de empezar.</p></section>
+      <p class="small muted mt14">La admisión conmigo es gratis y sin compromiso.</p></section>
 
     <section class="block"><p class="kicker">Preguntas frecuentes</p><h2>Lo que más nos preguntan.</h2>
       <div class="faq">
-        <details><summary>¿Cuánto cuesta?</summary><p>La admisión conmigo cuesta ${PRECIO} si vivís en Argentina y ${PRECIO_INT} si vivís en otro país. El valor de las sesiones lo acordás con tu psicóloga antes de empezar.</p></details>
+        <details><summary>¿Cuánto cuesta?</summary><p>La admisión conmigo es gratis. Cada sesión con tu psicóloga cuesta ${PRECIO} si vivís en Argentina y ${PRECIO_INT} si vivís en otro país.</p></details>
         <details><summary>¿Cómo es la admisión?</summary><p>Es una primera charla conmigo, online o presencial, para entender qué te trae y pensar cuál es la mejor derivación dentro del equipo. No hace falta que sepas nada de antemano.</p></details>
         <details><summary>¿Qué pasa cuando les escribo?</summary><p>Te respondo yo, coordinamos tu admisión y, después de charlar, te presento a la psicóloga del equipo que te va a acompañar.</p></details>
         <details><summary>¿Puedo hacer terapia online si no vivo en Córdoba?</summary><p>Sí. Muchas psicólogas de la red atienden online, también a personas que viven en otras ciudades o países.</p></details>
         <details><summary>¿Y si no me siento cómoda con la psicóloga?</summary><p>Me avisás y buscamos otra opción dentro de la red. Que te sientas a gusto es parte del proceso.</p></details>
         <details><summary>¿Atienden por obra social?</summary><p>Algunas psicólogas de la red sí. Contanos cuál tenés en el formulario y en la admisión te contamos las opciones.</p></details>
-        <details><summary>¿Cómo pago si vivo en otro país?</summary><p>Te pasamos las opciones de pago internacional cuando coordinamos la admisión.</p></details>
+        <details><summary>¿Cómo pago si vivo en otro país?</summary><p>Te pasamos las opciones de pago internacional cuando coordinás tus sesiones con tu psicóloga.</p></details>
       </div></section>
 
     <section class="cta-final"><div><h2>Dar el paso no es fácil.<br>Y lo sabemos.</h2><p class="mt10" style="opacity:.85;position:relative;z-index:1">Si todavía tenés dudas, está bien. Podés escribirnos 💌</p></div><div class="row" style="gap:10px;flex-wrap:wrap;position:relative;z-index:1"><button class="btn" data-act="start">Quiero empezar ${ic('arrow',20)}</button><button class="btn wa" data-act="waFab">${ic('wa',20)} Escribirnos</button></div></section>
@@ -238,7 +236,7 @@ function funnel(){
     ${!ext?`<div class="field"><label for="f-o">Obra social (opcional)</label><input id="f-o" class="input" data-f="os" value="${esc(a.os||'')}" placeholder="Si tenés, contanos cuál"></div>`:''}
     <div class="field"><label for="f-e">Email (opcional)</label><input id="f-e" class="input" type="email" data-f="email" value="${esc(a.email||'')}" autocomplete="email"><span class="tiny muted">Te mandamos la confirmación de tu consulta.</span></div>
     <input class="hp" data-f="web" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <label class="check mt10"><input type="checkbox" data-f="ok" ${a.ok?'checked':''}><span>Sé que la admisión tiene un valor de ${ext?PRECIO_INT:PRECIO} y que mis datos se tratan de forma confidencial.</span></label>
+    <label class="check mt10"><input type="checkbox" data-f="ok" ${a.ok?'checked':''}><span>Acepto que Psicored use mis datos, de forma confidencial, para coordinar mi admisión.</span></label>
     <p class="tiny muted mt14 row" style="gap:6px">${ic('lock',14)} Solo Dai ve tus respuestas.</p></div>`;
   }
   const btn=q.type==='form'?'Enviar':q.type==='dai'?'Seguir':'Siguiente';
@@ -283,7 +281,6 @@ const ext=c=>!!c.pais&&c.pais!=='Argentina';
 const PLANT=[
   {k:'hola',t:'Primer contacto',m:c=>`Hola ${primero(c)}, ¿cómo estás? Soy Dai, de Psicored 😊 Recibí tu consulta, gracias por escribirnos.\n\n¿Te parece si coordinamos tu admisión? Es una charla corta conmigo${(c.modalidad||'').startsWith('Presencial')?'':', por videollamada'}. ¿Qué días y horarios te quedan cómodos?`},
   {k:'horarios',t:'Proponer horarios',m:c=>`Hola ${primero(c)}! Para tu admisión tengo estos horarios${ext(c)?' (hora de Argentina)':''}:\n\n• \n• \n• \n\n¿Alguno te queda bien?`},
-  {k:'pago',t:'Datos de pago',m:c=>`Hola ${primero(c)}! Te paso los datos para abonar la admisión (${ext(c)?PRECIO_INT:PRECIO}):\n\n${ext(c)?PAGO_EXT:PAGO_AR}\n\nCuando lo hagas, mandame el comprobante por acá. ¡Gracias!`},
   {k:'seguimiento',t:'Seguimiento',m:c=>`Hola ${primero(c)}, ¿cómo estás? Te escribo de Psicored por la consulta que nos dejaste. Si todavía querés empezar, contame y lo coordinamos. Y si no es el momento, está todo bien 💛`}
 ];
 const urlTurno=tok=>location.origin+'/turno/'+tok;
@@ -347,7 +344,7 @@ function card(c){
   const fila=(l,v)=>v?`<span>${l}</span><span>${esc(v)}</span>`:'';
   return `<div class="ccard ${c.st==='nueva'?'new':''}"><div class="row between" style="align-items:flex-start"><div><b style="font-size:19px">${esc(c.name)}</b><div class="tiny muted">${hora(c.created_at)} h${c.src?` · llegó por ${ORIG[c.src]}`:''}</div></div><span class="chip ${s[2]}">${s[1]}</span></div>
     <div class="ans">${fila('Para',c.para)}${fila('Quiere trabajar',(c.temas||[]).join(', '))}${fila('Terapia antes',c.antes)}${fila('Modalidad',c.modalidad)}${fila('Horarios',(c.horas||[]).join(', '))}
-      <span>Vive en</span><span>${esc(c.pais||'Argentina')} · admisión ${ext(c)?PRECIO_INT:PRECIO}</span>${fila('Obra social',c.os)}${fila('WhatsApp',c.wa)}${c.email?`<span>Email</span><span><a href="mailto:${esc(c.email)}" style="color:var(--pizarra)">${esc(c.email)}</a></span>`:''}</div>
+      <span>Vive en</span><span>${esc(c.pais||'Argentina')} · sesión ${ext(c)?PRECIO_INT:PRECIO}</span>${fila('Obra social',c.os)}${fila('WhatsApp',c.wa)}${c.email?`<span>Email</span><span><a href="mailto:${esc(c.email)}" style="color:var(--pizarra)">${esc(c.email)}</a></span>`:''}</div>
     ${ts.map(t=>{ const p=byId(S.psicologas,t.psicologa_id); return `<div class="trow">${ic('clock',16)}<span><b>${t.tipo==='admision'?'Admisión':'Sesión'+(p?' con '+esc(primero(p)):'')}</b> · ${esc(fTurno(t.start))}</span><span class="grow"></span><button data-act="verTurno" data-id="${t.id}">Mensajes</button><button data-act="delTurno" data-id="${t.id}">Cancelar</button></div>`; }).join('')}
     <textarea class="note" data-note="${c.id}" placeholder="Notas (solo las ves vos)">${esc(c.note)}</textarea>
     <div class="row mt14" style="gap:8px;flex-wrap:wrap"><button class="btn wa sm" data-act="waC" data-id="${c.id}">${ic('wa',17)} Escribirle</button><button class="btn sm" data-act="agendar" data-id="${c.id}">${ic('clock',17)} Agendar</button></div>
@@ -465,7 +462,7 @@ const A={
   st(el){ const c=byId(S.consultas,el.dataset.id); patchC(c,{st:el.dataset.v}); render(); },
   delC(el){ const c=byId(S.consultas,el.dataset.id); preguntar('¿Borrar la consulta?',`Se borra la consulta de <b>${esc(c.name)}</b> y sus turnos. No se puede deshacer. Si solo no siguió, mejor marcala como "No siguió".`,'Borrar',async()=>{
     await api('/admin/consultas/'+c.id,{method:'DELETE'}); S.consultas=S.consultas.filter(x=>x!==c); S.turnos=S.turnos.filter(t=>t.consulta_id!==c.id); toast('Consulta borrada'); }); },
-  waC(el){ const c=byId(S.consultas,el.dataset.id), p=PLANT[c.st==='nueva'?0:c.st==='contactada'?1:3]; abrir({kind:'wa',id:c.id,pk:p.k,text:p.m(c)}); },
+  waC(el){ const c=byId(S.consultas,el.dataset.id), p=PLANT[c.st==='nueva'?0:c.st==='contactada'?1:2]; abrir({kind:'wa',id:c.id,pk:p.k,text:p.m(c)}); },
   plant(el){ const c=byId(S.consultas,SH.id), p=PLANT.find(x=>x.k===el.dataset.v); SH.pk=p.k; SH.text=p.m(c); render(); },
   waSend(){ const c=byId(S.consultas,SH.id); abrirWaA(c.wa,c.pais,SH.text); if(c.st==='nueva'){ patchC(c,{st:'contactada'}); toast('La consulta pasó a "Contactada"'); } sheet=null; SH=null; render(); },
   agendar(el){ const c=byId(S.consultas,el.dataset.id), ses=c.st==='entrevista';
