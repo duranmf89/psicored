@@ -10,12 +10,14 @@ Landing para pacientes, formulario y panel interno de Dai. Corre en Cloudflare (
 
 Publicado en https://psicored.psicored.workers.dev (panel: `/interno/`).
 
+**Publicación automática:** cada push a `main` en GitHub lo publica Cloudflare (Workers Builds). Los cambios de la base de datos (`migrations/`) se aplican a mano, antes del push.
+
 ## Comandos
 
 ```sh
 npx wrangler dev                                   # probar en local: http://localhost:8787 (usa .dev.vars)
 npx wrangler d1 migrations apply psicored --remote # aplicar cambios de la base
-npx wrangler deploy                                # publicar
+npx wrangler deploy                                # publicar a mano (normalmente no hace falta)
 npx wrangler secret put ADMIN_PASSWORD             # cambiar la contraseña del panel
 ```
 
